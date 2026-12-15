@@ -1,11 +1,10 @@
+
 name: Build Nursultan FCL Android
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 permissions:
   contents: read
@@ -30,39 +29,37 @@ jobs:
         with:
           gradle-version: '9.2.1'
 
-      - name: Find project directory
-        id: project
-        shell: bash
+      - name: Extract Source
         run: |
-          if [ -f settings.gradle ] && [ -f build.gradle ]; then
-            DIR="."
-          elif [ -f Nursultan-src/settings.gradle ] && [ -f Nursultan-src/build.gradle ]; then
-            DIR="Nursultan-src"
-          else
-            echo "Gradle project not found!"
-            find . -maxdepth 3 -type f | head -100
+          ARCHIVE="Nursultan-FCL-Android-source-with-gradle.tar.xz"
+
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "Source archive not found!"
+            ls -lah
             exit 1
           fi
 
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-          echo "Project directory: $DIR"
+          tar -xJf "$ARCHIVE"
 
-      - name: Verify source files
-        working-directory: ${{ steps.project.outputs.dir }}
+          echo "Extracted source:"
+          ls -lah Nursultan-src
+
+      - name: Verify Gradle Files
+        working-directory: Nursultan-src
         run: |
           test -f settings.gradle
           test -f build.gradle
           test -f gradle.properties
           test -f fabric.mod.json
 
-      - name: Build
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle clean build --no-daemon --stacktrace
+      - name: Build Nursultan
+        working-directory: Nursultan-src
+        run: |
+          gradle clean build --no-daemon --stacktrace
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: Nursultan-FCL-Android
-          path: |
-            **/build/libs/*.jar
+          path: Nursultan-src/build/libs/*.jar
           if-no-files-found: error
